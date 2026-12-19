@@ -1,0 +1,10 @@
+ai/.venv/
+ai/__pycache__/
+web/vendor/
+web/node_modules/
+web/.env
+web/storage/app/*
+web/storage/logs/*
+test-out/
+*.log
+sample*.mp4

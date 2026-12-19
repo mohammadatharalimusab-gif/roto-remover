@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: roto-remover
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        value: https://roto-remover.onrender.com
