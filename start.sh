@@ -1,8 +1,9 @@
 #!/bin/sh
 set -e
-mkdir -p web/database web/storage/app/public web/storage/framework/cache web/storage/framework/sessions web/storage/framework/views web/bootstrap/cache
-touch web/database/database.sqlite
 python3 ai/service.py &
 cd web
+mkdir -p storage/app/roto storage/framework/cache storage/framework/sessions storage/framework/views database
+touch database/database.sqlite
 php artisan migrate --force || true
-exec php artisan serve --host=0.0.0.0 --port=${PORT:-10000}
+# Multiple workers so progress polling answers while uploads run.
+PHP_CLI_SERVER_WORKERS=${PHP_CLI_SERVER_WORKERS:-4} exec php artisan serve --host=0.0.0.0 --port=${PORT:-10000}

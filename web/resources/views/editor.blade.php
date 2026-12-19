@@ -16,7 +16,10 @@ button.primary{background:#2ee6a8;color:#06281b;font-weight:800;flex:1}
 .panel{background:#12181d;border:1px solid #22302a;border-radius:16px;padding:14px;margin:12px 0}
 .panel h3{margin:0 0 10px;font-size:15px}.row{display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:10px;margin:9px 0;font-size:14px}
 input[type=range]{width:100%;accent-color:#2ee6a8;height:34px}input[type=file]{display:none}
-#scrub{width:100%}#exports a{display:block;color:#2ee6a8;padding:9px 0;font-size:16px}
+#scrub{width:100%}#progWrap{display:none;background:#18201c;border:1px solid #2a3a32;border-radius:12px;padding:12px;margin:12px 0}
+#progBar{height:16px;background:#0b0e11;border-radius:8px;overflow:hidden}#progFill{height:100%;width:0;background:#2ee6a8;transition:width .6s}
+#progText{font-size:15px;margin-top:8px}select,input[type=number]{background:#18201c;color:#eef2f0;border:1px solid #2a3a32;border-radius:10px;padding:10px;font-size:15px}
+#exports a{display:block;color:#2ee6a8;padding:9px 0;font-size:16px}
 .subject{width:34px;height:34px;border-radius:50%;padding:0}.hint{color:#9fb3a8;font-size:13px;line-height:1.5}
 video{width:100%;border-radius:12px;background:#000}
 </style></head><body>
@@ -49,6 +52,13 @@ video{width:100%;border-radius:12px;background:#000}
 <button data-bg="white" class="bg">White</button><button data-bg="black" class="bg">Black</button>
 <label class="btn">ছবি বসাও<input type="file" id="bgFile" accept="image/*"></label></div>
 <video id="result" controls playsinline style="display:none"></video><div id="exports"></div></div>
+<div class="panel"><h3>প্রসেসিং সেটিং (ফ্রি সার্ভারে ধীর — ছোট ক্লিপ ভালো)</h3>
+<div class="row"><span>রেজোলিউশন</span><select id="maxHeight"><option value="480">480p (দ্রুত)</option><option value="720" selected>720p (ডিফল্ট)</option><option value="1080">1080p (ধীর)</option></select><b></b></div>
+<div class="row"><span>সর্বোচ্চ ফ্রেম</span><input type="number" id="maxFrames" value="120" min="10" max="900" step="10"><b></b></div>
+<div class="row"><span>ফ্রেম স্যাম্পল</span><select id="sampleFps"><option value="0" selected>সব ফ্রেম</option><option value="12">12 fps (দ্রুত)</option><option value="8">8 fps (সবচেয়ে দ্রুত)</option></select><b></b></div>
+<label><input type="checkbox" id="prores"> ProRes 4444-ও বানাও (অনেক ধীর, বড় ফাইল)</label>
+<p class="hint">কীভাবে: ১) ভিডিও বাছো → ২) Object Matte চাপো অথবা সবুজ/লাল ব্রাশ দাও → ৩) নিচের সবুজ বাটন চাপো → ৪) প্রোগ্রেস % শেষ হলে ডাউনলোড লিংক আসবে। পেজ বন্ধ করলেও কাজ চলবে, আবার খুললে প্রোগ্রেস দেখাবে।</p></div>
+<div id="progWrap"><div id="progBar"><div id="progFill"></div></div><div id="progText">⏳ শুরু হচ্ছে…</div></div>
 <button class="primary" id="process" style="width:100%;padding:16px;font-size:17px">🚀 Propagate + Background Remove</button>
 <p class="hint" id="note"></p>
 </div>
@@ -132,16 +142,39 @@ document.querySelectorAll('.bg').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;b
 $('bgFile').onchange=e=>{const img=new Image();img.onload=()=>bgImg=img;img.src=URL.createObjectURL(e.target.files[0])};
 for(const id of['feather','contrast','shift','chatter','brush']){const u=()=>$(id+'V').textContent=$(id).value;$(id).oninput=u;u()}
 $('objectMatte').onclick=()=>{prompts=[];strokes=[];$('note').textContent='Object Matte: AI নিজে সাবজেক্ট ধরবে। এবার Propagate চাপো।'};
+let pollTimer=null;
+function showProgress(d){$('progWrap').style.display='block';
+ $('progFill').style.width=(d.progress||0)+'%';
+ let t='⏳ '+(d.progress||0)+'% — '+(d.stage||d.status||'');
+ if(d.frames_total)t+=` (${d.frames_done||0}/${d.frames_total} ফ্রেম)`;
+ if(d.eta_seconds!=null&&d.status==='running')t+=` • আর প্রায় ${Math.ceil(d.eta_seconds/60)} মিনিট`;
+ $('progText').textContent=t}
+function finishJob(d){clearInterval(pollTimer);localStorage.removeItem('rotoJob');
+ $('process').textContent='🚀 Propagate + Background Remove';$('process').disabled=false;
+ if(d.status==='done'){showProgress({...d,progress:100,stage:'সম্পন্ন ✅'});
+  $('exports').innerHTML=Object.entries(d.exports||{}).map(([n,u])=>`<a href="${u}">⬇ ${n}</a>`).join('');
+  if(d.exports&&d.exports['green.mp4']){const res=$('result');res.src=d.exports['green.mp4'];res.style.display='block'}
+  $('note').textContent=`✅ ${d.frames} ফ্রেম সম্পন্ন। ওপরের লিংক থেকে Transparent WebM / PNG sequence / Green MP4 নামাও।`;
+ }else{showProgress(d);$('note').textContent='❌ '+(d.error||'প্রসেসিং ব্যর্থ — ছোট ক্লিপ/480p দিয়ে আবার চেষ্টা করো')}}
+async function pollJob(id){try{const r=await fetch('/status/'+id);const d=await r.json();
+  if(!r.ok)throw new Error(d.error||'status failed');
+  if(d.status==='done'||d.status==='error')finishJob(d);else showProgress(d);
+ }catch(e){$('progText').textContent='⏳ সংযোগ যাচাই হচ্ছে… কাজ সার্ভারে চলছে, অপেক্ষা করো'}}
+function startPolling(id){localStorage.setItem('rotoJob',id);
+ $('process').disabled=true;$('process').textContent='⏳ প্রসেস হচ্ছে… প্রোগ্রেস দেখো';
+ showProgress({progress:0,stage:'queued — সার্ভারে কাজ শুরু হচ্ছে'});
+ clearInterval(pollTimer);pollJob(id);pollTimer=setInterval(()=>pollJob(id),2500)}
 $('process').onclick=async()=>{const f=$('file').files[0];if(!f){alert('আগে ভিডিও বাছো');return}
- $('process').textContent='⏳ Propagate হচ্ছে… (CPU, সময় লাগতে পারে)';$('process').disabled=true;
+ $('process').disabled=true;$('process').textContent='⏳ আপলোড হচ্ছে…';
  const fd=new FormData();fd.append('video',f);fd.append('prompts',JSON.stringify(prompts));
  fd.append('settings',JSON.stringify({feather:+$('feather').value,contrast:+$('contrast').value,shift:+$('shift').value,
-  chatter:+$('chatter').value,spill:$('spill').checked}));
+  chatter:+$('chatter').value,spill:$('spill').checked,max_height:+$('maxHeight').value,
+  max_frames:+$('maxFrames').value||120,sample_fps:+$('sampleFps').value,prores:$('prores').checked}));
  try{const r=await fetch('/process',{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:fd});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||'failed');
-  $('exports').innerHTML=Object.entries(d.exports).map(([n,u])=>`<a href="${u}">⬇ ${n}</a>`).join('');
-  const res=$('result');res.src=d.exports['green.mp4'];res.style.display='block';res.play();
-  $('note').textContent=`✅ ${d.frames} ফ্রেম সম্পন্ন। Transparent WebM / ProRes4444 / PNG sequence / Green MP4 নামাও।`;
- }catch(err){$('note').textContent='❌ '+err.message}
- $('process').textContent='🚀 Propagate + Background Remove';$('process').disabled=false};
+  const d=await r.json();if(!r.ok)throw new Error(d.error||'upload failed');
+  $('note').textContent='✅ আপলোড শেষ, ব্যাকগ্রাউন্ডে প্রসেস চলছে। প্রোগ্রেস % দেখো — পেজ বন্ধ করলেও চলবে।';
+  startPolling(d.id);
+ }catch(err){$('note').textContent='❌ '+err.message;
+  $('process').textContent='🚀 Propagate + Background Remove';$('process').disabled=false}};
+const savedJob=localStorage.getItem('rotoJob');if(savedJob)startPolling(savedJob);
 </script></body></html>

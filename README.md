@@ -17,5 +17,16 @@ cd ~/workspace/roto-remover/web && ~/workspace/tools/php/php artisan serve --hos
 - SAM2 + BiRefNet checkpoints NOT bundled (torch/weights exceed this VM RAM); adapters detect them if added
   to ai/models/ (sam2.1_hiera_tiny.pt, birefnet-matting.onnx). Brush corrections currently propagate
   over the RVM matte with temporal decay — not SAM2 segmentation. Complex non-human subjects weaker.
-- CPU speed ~1.3s/frame at 540p here; GPU VPS recommended for production. Local only, no public deploy yet.
+- CPU speed ~1.3s/frame at 540p here; GPU VPS recommended for production.
+- Live: https://roto-remover.onrender.com (Render free, 0.1 CPU/512MB — slow, sleeps when idle).
+## Async jobs (2026-12-19 timeout fix)
+- POST /process returns 202 + job id in <1s; AI service runs matte in a background
+  single-worker queue, progress mirrored to storage/app/roto/<id>/job.json.
+- GET /status/<id> polls progress %/stage/ETA; UI polls every 2.5s, resumes after reload
+  (localStorage), download links appear when done. No long-held HTTP request.
+- Defaults: max 720p, max 120 frames, all frames; UI options 480/720/1080p,
+  frame cap, 12/8fps sampling. ProRes4444 opt-in (slow/huge). Exports default:
+  transparent WebM (VP9 alpha, realtime deadline), green MP4, PNG sequence zip.
+- Verified locally: start 0.4s; 72-frame clip progress 2->100% with ETA, done ~29s;
+  WebM alpha confirmed via libvpx-vp9 decode (RGBA 0-255).
 - Headless mobile screenshot QA blocked in VM; layout verified by code + HTTP flow test.
