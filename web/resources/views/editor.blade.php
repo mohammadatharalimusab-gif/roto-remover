@@ -22,14 +22,21 @@ input[type=range]{width:100%;accent-color:#2ee6a8;height:34px}input[type=file]{d
 #exports a{display:block;color:#2ee6a8;padding:9px 0;font-size:16px}
 .subject{width:34px;height:34px;border-radius:50%;padding:0}.hint{color:#9fb3a8;font-size:13px;line-height:1.5}
 video{width:100%;border-radius:12px;background:#000}
+button,label.btn{touch-action:manipulation;min-height:48px}
+button:active{transform:scale(.97)}
+#objectMatte.on{box-shadow:0 0 0 3px rgba(46,230,168,.45)}
+#toast{display:none;background:#123528;border:1px solid #2ee6a8;color:#d8fff0;border-radius:12px;padding:12px 14px;margin:-4px 0 12px;font-size:15px;font-weight:700}
+#process.pulse{animation:pulse 1s ease-in-out 3}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(46,230,168,.45)}}
 </style></head><body>
 <header><h1>Roto <span>Remover</span></h1><div id="status">AI চেক হচ্ছে…</div></header>
 <div class="wrap">
 <div class="bar">
 <label class="btn">📹 ভিডিও বাছো<input type="file" id="file" accept="video/*"></label>
-<button id="objectMatte">✨ Object Matte (এক ক্লিক)</button>
-<button id="play">▶ Play</button>
+<button type="button" id="objectMatte" aria-pressed="false">✨ Object Matte (এক ক্লিক)</button>
+<button type="button" id="play">▶ Play</button>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="stage"><canvas id="view"></canvas><div id="loupe"><canvas id="loupeC" width="220" height="220"></canvas></div></div>
 <input type="range" id="scrub" min="0" max="1000" value="0">
 <div class="bar">
@@ -141,7 +148,15 @@ document.querySelectorAll('.bg').forEach(b=>b.onclick=()=>{bgMode=b.dataset.bg;b
  document.querySelectorAll('.bg').forEach(x=>x.classList.toggle('on',x===b))});
 $('bgFile').onchange=e=>{const img=new Image();img.onload=()=>bgImg=img;img.src=URL.createObjectURL(e.target.files[0])};
 for(const id of['feather','contrast','shift','chatter','brush']){const u=()=>$(id+'V').textContent=$(id).value;$(id).oninput=u;u()}
-$('objectMatte').onclick=()=>{prompts=[];strokes=[];$('note').textContent='Object Matte: AI নিজে সাবজেক্ট ধরবে। এবার Propagate চাপো।'};
+$('objectMatte').addEventListener('click',()=>{prompts=[];strokes=[];
+ const b=$('objectMatte');b.classList.add('on');b.setAttribute('aria-pressed','true');
+ b.textContent='✅ Object Matte চালু';
+ const t=$('toast');t.textContent='✅ Object Matte চালু হয়েছে — AI নিজে সাবজেক্ট ধরবে। এখন নিচের সবুজ Propagate বাটন চাপো 👇';
+ t.style.display='block';
+ $('note').textContent='Object Matte: AI নিজে সাবজেক্ট ধরবে। এবার Propagate চাপো।';
+ if(navigator.vibrate)navigator.vibrate(40);
+ setTimeout(()=>{const p=$('process');p.scrollIntoView({behavior:'smooth',block:'center'});
+  p.classList.remove('pulse');void p.offsetWidth;p.classList.add('pulse')},700)});
 let pollTimer=null;
 function showProgress(d){$('progWrap').style.display='block';
  $('progFill').style.width=(d.progress||0)+'%';

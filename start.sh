@@ -1,4 +1,5 @@
 #!/bin/sh
+npx prisma migrate deploy || true
 set -e
 python3 ai/service.py &
 cd web
