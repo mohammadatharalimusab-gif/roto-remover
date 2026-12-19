@@ -15,7 +15,16 @@ class RotoController extends Controller
 
     /** Start async job: returns in seconds, never waits for processing. */
     public function process(Request $r){
-        $r->validate(['video'=>'required|file|max:102400']); // 100 MB
+      try{
+        // PHP drops the whole POST when it exceeds post_max_size: no file,
+        // no fields. Detect that and answer JSON 413 instead of HTML.
+        if(!$r->hasFile('video') && (int)$r->header('Content-Length') > 1024*1024)
+            return response()->json(['error'=>'ভিডিওটা অনেক বড় — ২০০MB-এর নিচের ছোট ক্লিপ দাও'],413);
+        $v = \Illuminate\Support\Facades\Validator::make($r->all(),
+            ['video'=>'required|file|max:204800']); // 200 MB
+        if($v->fails())
+            return response()->json(['error'=>'ভিডিও পাওয়া যায়নি বা ২০০MB-এর বেশি বড় — ছোট ক্লিপ বাছো',
+                'details'=>$v->errors()->all()],422);
         $id = Str::uuid()->toString();
         $dir = storage_path("app/roto/$id"); @mkdir($dir,0777,true);
         $ext = strtolower($r->file('video')->getClientOriginalExtension() ?: 'mp4');
@@ -32,9 +41,12 @@ class RotoController extends Controller
         }catch(\Throwable $e){
             return response()->json(['error'=>'AI service offline — আবার চেষ্টা করো'],503);
         }
-        if(!$res->successful()) return response()->json(['error'=>$res->body()],500);
+        if(!$res->successful()) return response()->json(['error'=>'AI সার্ভিসে সমস্যা — আবার চেষ্টা করো'],500);
         return response()->json(['id'=>$id,'job_id'=>$id,'status'=>'queued','progress'=>0,
             'status_url'=>url("/status/$id")],202);
+      }catch(\Throwable $e){
+        return response()->json(['error'=>'সার্ভারে সমস্যা হয়েছে — আবার চেষ্টা করো'],500);
+      }
     }
 
     /** Short poll endpoint: progress %, stage, ETA; download links when done. */

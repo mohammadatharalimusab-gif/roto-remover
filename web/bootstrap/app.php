@@ -15,7 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // API-ish endpoints must ALWAYS return JSON (incl. 413/419/422/500),
+        // never an HTML error page the client's JSON parser chokes on.
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson()
+                || $request->is('process') || $request->is('status/*') || $request->is('health'),
         );
     })->create();
