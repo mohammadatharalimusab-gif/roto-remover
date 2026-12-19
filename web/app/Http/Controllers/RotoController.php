@@ -31,8 +31,8 @@ class RotoController extends Controller
         $video = "$dir/input.$ext";
         $r->file('video')->move($dir, basename($video));
         $settings = json_decode($r->input('settings','{}'),true) ?: [];
-        // Safe defaults for weak free CPU: max 720p, max 120 frames.
-        $settings += ['max_height'=>720,'max_frames'=>120,'sample_fps'=>0];
+        // Safe defaults for weak free CPU: 480p, max 40 frames, 12 fps.
+        $settings += ['max_height'=>480,'max_frames'=>40,'sample_fps'=>12];
         $payload = ['job_id'=>$id,'video'=>$video,'outdir'=>"$dir/out",
             'prompts'=>json_decode($r->input('prompts','[]'),true) ?: [],
             'settings'=>$settings];

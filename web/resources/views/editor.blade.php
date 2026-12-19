@@ -61,9 +61,9 @@ button:active{transform:scale(.97)}
 <label class="btn">ছবি বসাও<input type="file" id="bgFile" accept="image/*"></label></div>
 <video id="result" controls playsinline style="display:none"></video><div id="exports"></div></div>
 <div class="panel"><h3>প্রসেসিং সেটিং (ফ্রি সার্ভারে ধীর — ছোট ক্লিপ ভালো)</h3>
-<div class="row"><span>রেজোলিউশন</span><select id="maxHeight"><option value="480">480p (দ্রুত)</option><option value="720" selected>720p (ডিফল্ট)</option><option value="1080">1080p (ধীর)</option></select><b></b></div>
-<div class="row"><span>সর্বোচ্চ ফ্রেম</span><input type="number" id="maxFrames" value="120" min="10" max="900" step="10"><b></b></div>
-<div class="row"><span>ফ্রেম স্যাম্পল</span><select id="sampleFps"><option value="0" selected>সব ফ্রেম</option><option value="12">12 fps (দ্রুত)</option><option value="8">8 fps (সবচেয়ে দ্রুত)</option></select><b></b></div>
+<div class="row"><span>রেজোলিউশন</span><select id="maxHeight"><option value="480" selected>480p (ডিফল্ট, দ্রুত)</option><option value="720">720p</option><option value="1080">1080p (ধীর)</option></select><b></b></div>
+<div class="row"><span>সর্বোচ্চ ফ্রেম</span><input type="number" id="maxFrames" value="40" min="10" max="900" step="10"><b></b></div>
+<div class="row"><span>ফ্রেম স্যাম্পল</span><select id="sampleFps"><option value="0">সব ফ্রেম</option><option value="12" selected>12 fps (ডিফল্ট, দ্রুত)</option><option value="8">8 fps (সবচেয়ে দ্রুত)</option></select><b></b></div>
 <label><input type="checkbox" id="prores"> ProRes 4444-ও বানাও (অনেক ধীর, বড় ফাইল)</label>
 <p class="hint">কীভাবে: ১) ভিডিও বাছো → ২) Object Matte চাপো অথবা সবুজ/লাল ব্রাশ দাও → ৩) নিচের সবুজ বাটন চাপো → ৪) প্রোগ্রেস % শেষ হলে ডাউনলোড লিংক আসবে। পেজ বন্ধ করলেও কাজ চলবে, আবার খুললে প্রোগ্রেস দেখাবে।</p></div>
 <div id="progWrap"><div id="progBar"><div id="progFill"></div></div><div id="progText">⏳ শুরু হচ্ছে…</div></div>
@@ -205,7 +205,7 @@ $('process').onclick=async()=>{const f=$('file').files[0];if(!f){alert('আগ�
  const fd=new FormData();fd.append('video',f);fd.append('prompts',JSON.stringify(prompts));
  fd.append('settings',JSON.stringify({feather:+$('feather').value,contrast:+$('contrast').value,shift:+$('shift').value,
   chatter:+$('chatter').value,spill:$('spill').checked,max_height:+$('maxHeight').value,
-  max_frames:+$('maxFrames').value||120,sample_fps:+$('sampleFps').value,prores:$('prores').checked}));
+  max_frames:+$('maxFrames').value||40,sample_fps:+$('sampleFps').value,prores:$('prores').checked}));
  try{const r=await fetch('/process',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:fd});
   const d=await readJson(r);if(!r.ok)throw new Error(d.error||'আপলোড ব্যর্থ — আবার চেষ্টা করো');
   $('note').textContent='✅ আপলোড শেষ, ব্যাকগ্রাউন্ডে প্রসেস চলছে। প্রোগ্রেস % দেখো — পেজ বন্ধ করলেও চলবে।';
